@@ -22,7 +22,7 @@ try{
 </script>
 <script>
 (()=>{
-const SALT='oAke2hPsNDR/CE/XREqZaA==';
+const SALT='erX/6aid+nTm55XeV+kcSw==';
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const m=document.getElementById('m');
 const get=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw new Error('net');return new Uint8Array(await r.arrayBuffer())};
