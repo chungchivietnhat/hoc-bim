@@ -5,12 +5,8 @@
 <meta name="apple-mobile-web-app-title" content="Học BIM 2級">
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" type="image/png" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;max-width:360px;margin:15vh auto;padding:0 20px}
-input,button{box-sizing:border-box;width:100%;font:inherit;min-height:52px;border-radius:14px;margin-top:10px}
-input{padding:0 14px;border:2px solid #888}button{border:0;background:#e8590c;color:#fff;font-weight:700}</style></head>
-<body><h1 style="font-size:22px">Học BIM 2級</h1><form id="f"><label for="p">Nhập mật khẩu để vào học</label>
-<input id="p" type="password" autocomplete="current-password" autocapitalize="off" required>
-<button>Vào học</button></form><p><a href="../../">Chưa vào được? Đăng ký ở trang chủ</a></p><p id="m" role="status"></p>
+<style>:root{color-scheme:light}body{background:#eff6ff;color:#081d42;font:17px/1.6 system-ui,sans-serif;max-width:360px;margin:20vh auto;padding:0 20px;text-align:center}a{color:#075bc8;font-weight:700}</style></head>
+<body><h1 style="font-size:22px">Học BIM 2級</h1><p id="m" role="status"></p><p><a href="/">Về trang chủ</a></p>
 <script>
 // Nhận tiến độ mang từ địa chỉ cũ (#BIM1.<câu đúng>|<câu sai>), gộp chứ không đè kết quả đang có
 try{
@@ -20,7 +16,7 @@ try{
     [[ma[1],1],[ma[2],0]].forEach(([l,v])=>l.split(',').filter(Boolean).forEach(id=>{if(!Object.hasOwn(S.res,id)){S.res[id]=v;them++}}));
     localStorage.setItem('bim2-v1',JSON.stringify(S));
     history.replaceState(null,'',location.pathname);
-    document.getElementById('m').textContent='Đã mang sang tiến độ '+them+' câu. Bây giờ hãy về trang chủ đăng ký và xin vào học.';
+    document.getElementById('m').textContent='Đã mang sang tiến độ '+them+' câu. Bây giờ hãy về trang chủ để đăng ký học.';window.giu=1;
   }
 }catch(e){}
 </script>
@@ -40,9 +36,11 @@ async function open_(pass){
   window.openImg=f=>seen[f]||(seen[f]=get('i/'+f+'.bin').then(dec).then(b=>URL.createObjectURL(new Blob([b],{type:'image/jpeg'}))));
   document.open();document.write(page);document.close();
 }
-const go=(pass,typed)=>{m.textContent='Đang mở…';open_(pass).catch(e=>{m.textContent=e.message==='net'?'Không tải được, kiểm tra mạng rồi thử lại.':typed?'Mật khẩu không đúng.':''})};
-document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();go(document.getElementById('p').value.trim(),true)});
 let saved;try{saved=localStorage.getItem('bim2-pass-chu')}catch(e){}
-if(saved)go(saved,false);
+if(saved){if(!window.giu)m.textContent='Đang mở…';open_(saved).catch(e=>{
+  if(e.message==='net'||e instanceof TypeError)return m.textContent='Không tải được, kiểm tra mạng rồi thử lại.';
+  try{localStorage.removeItem('bim2-pass-chu')}catch(x){}
+  m.textContent='Chưa mở được. Hãy về trang chủ và bấm “Vào học” lại.';
+})}else if(!window.giu)location.replace('/#app'); // đăng nhập, đăng ký học ở trang chủ
 })();
 </script></body></html>
