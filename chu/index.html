@@ -20,9 +20,66 @@ try{
   }
 }catch(e){}
 </script>
+<script>// Đồng bộ kết quả học theo tài khoản (Firestore tienDoBim/{uid}). build.js chèn file này vào trang vào.
+// Máy nhớ thêm: bim2-goc = bản đã khớp với mạng lần cuối, bim2-uid = chủ của kết quả đang có trên máy.
+{
+const KEY='bim2-v1',GOC='bim2-goc',UID='bim2-uid';
+const lay=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const khac=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([k,v])=>b[k]!==v));
+// S: trên máy, goc: lần khớp cuối (null nếu chưa từng), c: trên mạng.
+// Câu vừa làm trên máy này mà chưa gửi thì giữ; còn lại theo mạng. Bài dở lấy bên mới hơn.
+const gop=(S,goc,c)=>({...S,
+  res:goc?{...c.res,...khac(S.res,goc.res)}:{...S.res,...c.res},
+  cur:c.cur===undefined||(S.t||0)>(c.t||0)?S.cur||{}:JSON.parse(c.cur),
+  t:Math.max(S.t||0,c.t||0)});
+const cho=(p,ms)=>Promise.race([p,new Promise((_,x)=>setTimeout(x,ms,new Error('chậm')))]);
+
+// Gọi trước khi mở app. Không có mạng hoặc chưa đăng nhập thì app vẫn mở, kết quả nằm lại trên máy.
+async function noi(){
+  const K=await cho(import('/tai-khoan.js'),6000);
+  await cho(K.auth.authStateReady(),5000);
+  const uid=K.auth.currentUser?.uid;if(!uid)return;
+  const cu=localStorage.getItem(UID);
+  if(cu&&cu!==uid)for(const k of [KEY,GOC]){ // đổi tài khoản trên cùng máy: cất của người trước, lấy lại của người này
+    const a=localStorage.getItem(k),b=localStorage.getItem(k+':'+uid);
+    if(a)localStorage.setItem(k+':'+cu,a);
+    b?localStorage.setItem(k,b):localStorage.removeItem(k);
+  }
+  localStorage.setItem(UID,uid);
+  const ref=K.F.doc(K.db,'tienDoBim',uid);
+  try{
+    const c=(await cho(K.F.getDoc(ref),6000)).data()||{};
+    localStorage.setItem(KEY,JSON.stringify(gop(lay(KEY)||{},lay(GOC),c)));
+    localStorage.setItem(GOC,JSON.stringify({res:c.res||{},t:c.t||0}));
+  }catch(e){if(!lay(GOC))return} // chưa từng khớp thì chưa gửi, kẻo đè kết quả trên mạng
+  let hang=Promise.resolve(),hen;
+  const gui=()=>hang=hang.then(async()=>{
+    clearTimeout(hen);
+    const S=lay(KEY),g=lay(GOC);
+    if(!S||!g||localStorage.getItem(UID)!==uid)return;
+    const res=khac(S.res,g.res),co=Object.keys(res).length;
+    if(!co&&(S.t||0)===(g.t||0))return;
+    await K.F.setDoc(ref,{cur:JSON.stringify(S.cur||{}),t:S.t||0,...(co&&{res})},{merge:true}); // chỉ gửi câu đã đổi
+    localStorage.setItem(GOC,JSON.stringify({res:{...g.res,...res},t:S.t||0}));
+  }).catch(()=>{});
+  window.dongBo=()=>{clearTimeout(hen);hen=setTimeout(gui,2000)};
+  return()=>{ // gắn sau document.open, nếu không sẽ bị gỡ mất
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)gui()});
+    addEventListener('online',gui);
+    document.addEventListener('click',e=>{ // về trang chủ: gửi nốt rồi mới đi
+      if(!e.target.closest('a[href="/"]')||e.ctrlKey||e.metaKey)return;
+      e.preventDefault();cho(gui(),2000).catch(()=>{}).then(()=>{location.href='/'});
+    });
+    gui();
+  };
+}
+if(typeof window==='object')window.noiDongBo=()=>noi().catch(()=>{});
+else module.exports={gop,khac};
+}
+</script>
 <script>
 (()=>{
-const SALT='erX/6aid+nTm55XeV+kcSw==';
+const SALT='YQMnNzQkXElkH0162+jr+g==';
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const m=document.getElementById('m');
 const get=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw new Error('net');return new Uint8Array(await r.arrayBuffer())};
@@ -34,9 +91,12 @@ async function open_(pass){
   try{localStorage.setItem('bim2-pass-chu',pass)}catch(e){}
   const seen={};
   window.openImg=f=>seen[f]||(seen[f]=get('i/'+f+'.bin').then(dec).then(b=>URL.createObjectURL(new Blob([b],{type:'image/jpeg'}))));
+  const gan=await db;
   document.open();document.write(page);document.close();
+  gan?.();
 }
 let saved;try{saved=localStorage.getItem('bim2-pass-chu')}catch(e){}
+const db=saved&&noiDongBo(); // lấy kết quả trên mạng về trong lúc giải mã
 if(saved){if(!window.giu)m.textContent='Đang mở…';open_(saved).catch(e=>{
   if(e.message==='net'||e instanceof TypeError)return m.textContent='Không tải được, kiểm tra mạng rồi thử lại.';
   try{localStorage.removeItem('bim2-pass-chu')}catch(x){}
